@@ -4,6 +4,9 @@
         "Duration": "Duration",
         "TimeUnlimited": "Unlimited",
         "TimeExpired": "Expired",
+        "Notifications": {
+            "CannotDeleteItemEffect": "This effect comes from an item and can't be deleted from the token. Remove it from the item instead."
+        },
         "SettingChoices": {
             "ClickActions": {
                 "Nothing": "Nothing",

@@ -1,5 +1,5 @@
 import { getSetting } from './settings.js'
-import { CLICK_ACTIONS, FLAGS, SETTING } from './config.js'
+import { CLICK_ACTIONS, FLAGS, MODULE_ID, SETTING } from './config.js'
 import { hoverAnimate } from './hoverAnimate.js'
 
 export class InteractionHandler {
@@ -37,6 +37,8 @@ export class InteractionHandler {
 
     onPointerDown(event) {
         if (event.button !== 0 || !this._isPointerOverCanvas(event)) return
+        if (this._isAltRequired(event)) return
+
         const hit = this._hitTest(event.global)
         if (!hit) return
 
@@ -44,17 +46,34 @@ export class InteractionHandler {
         event.stopImmediatePropagation?.()
         event.nativeEvent?.stopPropagation?.()
 
-        if (hit.token.isOwner) {
-            const action = this._getClickAction()
-            if (action === CLICK_ACTIONS.DELETE) hit.effect.delete()
-            else if (action === CLICK_ACTIONS.DISABLE) hit.effect.update({ disabled: !hit.effect.disabled })
-        }
+        this._performClickAction(hit)
         this.clearHover()
+    }
+
+    _performClickAction({ effect, token }) {
+        if (!token.isOwner) return
+        const action = this._getClickAction()
+        if (action === CLICK_ACTIONS.DELETE) {
+            if (!effect.canUserModify(game.user, 'delete')) return
+            if (effect.parent !== token.actor) {
+                ui.notifications.warn(_loc(`${MODULE_ID}.Notifications.CannotDeleteItemEffect`))
+                return
+            }
+            void effect.delete()
+        } else if (action === CLICK_ACTIONS.DISABLE) {
+            if (!effect.canUserModify(game.user, 'update')) return
+            void effect.update({ disabled: !effect.disabled })
+        }
     }
 
     onPointerMove(event) {
         if (canvas.tokens._draggedToken) return
         if (!this._isPointerOverCanvas(event)) {
+            this.clearHover()
+            return
+        }
+
+        if (this._isAltRequired(event)) {
             this.clearHover()
             return
         }
@@ -65,7 +84,6 @@ export class InteractionHandler {
             return
         }
         if (hit.token.movementAnimationPromise) return
-        if (getSetting(SETTING.INTERACTION_REQUIRE_ALT) && !event.altKey) return
 
         if (this.hoveredHit?.sprite !== hit.sprite) {
             if (this.hoveredHit?.sprite) hoverAnimate(this.hoveredHit.sprite)
@@ -94,6 +112,10 @@ export class InteractionHandler {
         const view = canvas?.app?.view
         const target = event.nativeEvent?.target
         return !view || !target || view === target
+    }
+
+    _isAltRequired(event) {
+        return getSetting(SETTING.INTERACTION_REQUIRE_ALT) && !event.altKey
     }
 
     _getClickAction() {

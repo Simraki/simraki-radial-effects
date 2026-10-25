@@ -43,6 +43,7 @@ Hooks.on('init', () => {
         },
         'WRAPPER',
     )
+
     libWrapper.register(
         MODULE_ID,
         'foundry.canvas.placeables.Token.prototype._refreshEffects',

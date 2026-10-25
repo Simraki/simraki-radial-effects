@@ -2,7 +2,7 @@
     "id": "simraki-radial-effects",
     "title": "Simraki's Radial Effects",
     "description": "Radial effect icons with hover tooltips and click actions for active effects",
-    "version": "2.1.0",
+    "version": "3.0.0",
     "authors": [
         {
             "name": "Simraki",
@@ -12,7 +12,7 @@
     ],
     "license": "MIT",
     "compatibility": {
-        "minimum": "13",
+        "minimum": "14",
         "verified": "14"
     },
     "relationships": {

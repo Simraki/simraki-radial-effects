@@ -1,7 +1,7 @@
-import { FLAGS } from '../config.js'
+import { FLAGS, MODULE_ID } from '../config.js'
 
 const SIC_MODULE_ID = 'statuscounter'
-
+let warnedAboutFailure = false
 export function isStatusIconCountersActive() {
     return !!game.modules.get(SIC_MODULE_ID)?.active
 }
@@ -13,6 +13,17 @@ export function isStatusIconCountersActive() {
  * @param {number} iconSize The rendered icon size (same value passed to renderIconContainer).
  */
 export function drawStatusCounter(container, effect, iconSize) {
+    try {
+        renderStatusCounter(container, effect, iconSize)
+    } catch (err) {
+        if (warnedAboutFailure) return
+        warnedAboutFailure = true
+        // eslint-disable-next-line no-console
+        console.warn(`[${MODULE_ID}] Status Icon Counters integration failed`, err)
+    }
+}
+
+function renderStatusCounter(container, effect, iconSize) {
     if (!isStatusIconCountersActive()) return
 
     for (const child of container.children.filter((c) => c[FLAGS.STATUS_COUNTER_TEXT])) {

@@ -8,11 +8,9 @@ export class TooltipManager {
     _el = null
     _timeoutId = null
     _currentEffect = null
-    _isV14 = false
     _adapter = null
 
     constructor() {
-        this._isV14 = game.release.generation === 14
         this._adapter = getSystemAdapter()
 
         this._registerHooks()
@@ -86,15 +84,16 @@ export class TooltipManager {
 
         const data = await this._getEffectData(effect)
 
-        const safeName = typeof effect.name === 'string' ? foundry.utils.escapeHTML(effect.name) : ''
+        const escape = (value) => foundry.utils.escapeHTML(String(value ?? ''))
+        const safeName = escape(typeof effect.name === 'string' ? effect.name : '')
         let html = `<div class="sre-tooltip__title">${safeName}</div>`
         if (data.duration) {
-            const durationText = game.i18n.localize(`${MODULE_ID}.Duration`)
-            html += `<div class="sre-tooltip__duration">${durationText}: ${data.duration}</div>`
+            const durationText = _loc(`${MODULE_ID}.Duration`)
+            html += `<div class="sre-tooltip__duration">${durationText}: ${escape(data.duration)}</div>`
         }
         if (data.source) {
-            const sourceText = game.i18n.localize(`${MODULE_ID}.Source`)
-            html += `<div class="sre-tooltip__source">${sourceText}: ${data.source}</div>`
+            const sourceText = _loc(`${MODULE_ID}.Source`)
+            html += `<div class="sre-tooltip__source">${sourceText}: ${escape(data.source)}</div>`
         }
         if (data.description) {
             html += `<div class="sre-tooltip__description">${data.description}</div>`
@@ -160,11 +159,8 @@ export class TooltipManager {
         if (!setting.key.startsWith(`${MODULE_ID}.`)) return
         if (getSettingName(setting.key) !== SETTING.TOOLTIP_VISIBILITY_MODE) return
 
-        if (setting.value === TOOLTIP_VISIBILITY_MODES.DISABLE) {
-            this.destroy()
-        } else {
-            this.create()
-        }
+        this.destroy()
+        if (setting.value !== TOOLTIP_VISIBILITY_MODES.DISABLE) this.create()
     }
 
     _onClientSettingChanged(settingKey, ...args) {

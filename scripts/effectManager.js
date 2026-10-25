@@ -19,11 +19,9 @@ const REDRAW_EFFECTS_SETTINGS = [
 ]
 
 export class EffectManager {
-    _isV14 = false
     _adapter = null
 
     constructor() {
-        this._isV14 = game.release.generation === 14
         this._adapter = getSystemAdapter()
 
         this._registerHooks()

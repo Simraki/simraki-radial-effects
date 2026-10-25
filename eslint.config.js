@@ -4,24 +4,28 @@ import json from '@eslint/json'
 import css from '@eslint/css'
 import { defineConfig } from 'eslint/config'
 
+const foundryKeys = [
+    'game',
+    'foundry',
+    'Hooks',
+    'fromUuidSync',
+    'fromUuid',
+    'ui',
+    'canvas',
+    'CONST',
+    'CONFIG',
+    'libWrapper',
+    '_loc',
+    'PIXI',
+]
+
 export default defineConfig([
     {
         files: ['**/*.{js,mjs,cjs}'],
         plugins: { js },
         extends: ['js/recommended'],
         languageOptions: {
-            globals: {
-                ...globals.browser,
-                game: 'readonly',
-                foundry: 'readonly',
-                Hooks: 'readonly',
-                fromUuidSync: 'readonly',
-                fromUuid: 'readonly',
-                ui: 'readonly',
-                canvas: 'readonly',
-                CONST: 'readonly',
-                PIXI: 'readonly',
-            },
+            globals: { ...globals.browser, ...foundryKeys.reduce((acc, key) => ({ ...acc, [key]: 'readonly' }), {}) },
         },
     },
     { files: ['**/*.json'], plugins: { json }, language: 'json/json', extends: ['json/recommended'] },
@@ -30,8 +34,7 @@ export default defineConfig([
         rules: {
             'no-unused-vars': 'warn',
             'no-undef': 'warn',
-            'no-console': 'error',
-            curly: ['warn', 'multi-line'],
+            'no-console': ['error', { allow: ['error'] }],
         },
     },
 ])

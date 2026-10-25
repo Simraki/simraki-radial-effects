@@ -13,10 +13,6 @@ export function hoverAnimate(container, animateIn = false) {
 
     const keyframes = [{ parent: container, attribute: 'alpha', to: targetAlpha }]
 
-    if (baseAlpha !== 1) {
-        keyframes.push({ parent: container, attribute: 'alpha', to: targetAlpha })
-    }
-
     if (getSetting(SETTING.HOVER_ENABLE_ANIMATION)) {
         keyframes.push(
             { parent: container.scale, attribute: 'x', to: targetScale },
