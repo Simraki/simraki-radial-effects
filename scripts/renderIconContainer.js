@@ -28,7 +28,7 @@ function getShape(shape, size) {
     return new PIXI.Circle(0, 0, r)
 }
 
-export function renderIconContainer(sourceSprite, gridScale, iconSize) {
+export function renderIconContainer(sourceSprite, uiScale, iconSize) {
     const bgColor = getSetting(SETTING.EFFECT_BG_COLOR)
     const borderColor = getSetting(SETTING.EFFECT_BORDER_COLOR)
     const sizeMultiplier = getSetting(SETTING.EFFECT_SIZE_MULTIPLIER)
@@ -40,7 +40,7 @@ export function renderIconContainer(sourceSprite, gridScale, iconSize) {
     const texHeight = texture?.height || iconSize
 
     const iconScale = iconSize / Math.max(texWidth, texHeight)
-    const borderWidth = Math.min(1, gridScale * sizeMultiplier)
+    const borderWidth = Math.min(1, uiScale * sizeMultiplier)
     const bgSize = 1.2 * iconSize
     const maskSize = 1.1 * Math.min(texWidth, texHeight)
 
@@ -73,5 +73,6 @@ export function renderIconContainer(sourceSprite, gridScale, iconSize) {
     container.zIndex = sourceSprite.zIndex
     container.alpha = baseOpacity
     container[FLAGS.IS_CONTAINER] = true
+    container[FLAGS.ICON_SIZE] = iconSize
     return container
 }

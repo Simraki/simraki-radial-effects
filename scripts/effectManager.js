@@ -27,17 +27,22 @@ export class EffectManager {
         this._registerHooks()
     }
 
-    static refreshToken(token) {
-        if (!token?.effects) return
-        token._refreshEffects()
-        token.renderFlags.set({ redrawEffects: true })
-    }
-
     static refreshAllTokens() {
         if (!canvas?.tokens?.placeables) return
         for (const token of canvas.tokens.placeables) {
-            EffectManager.refreshToken(token)
+            if (token.effects) token.renderFlags.set({ redrawEffects: true })
         }
+    }
+
+    rememberDrawnEffects(token) {
+        token[FLAGS.DRAWN_EFFECTS] = this._adapter.getActiveEffects(token)
+    }
+
+    static findEffect(effects, index, img) {
+        if (!img) return null
+        if (effects[index]?.img === img) return effects[index]
+        const sameImg = effects.filter((e) => e?.img === img)
+        return sameImg.length === 1 ? sameImg[0] : null
     }
 
     applyToToken(token) {
@@ -52,9 +57,10 @@ export class EffectManager {
         })
         if (!effectSprites.length) return
 
-        const activeEffects = this._adapter.getActiveEffects(token)
+        const drawnEffects = token[FLAGS.DRAWN_EFFECTS] ?? []
         const positions = computeEffectOrbit(token, effectSprites.length)
         if (!positions) return
+        token[FLAGS.ORBIT_REACH] = positions.reach
 
         for (let i = 0; i < effectSprites.length; i++) {
             let sprite = effectSprites[i]
@@ -62,16 +68,18 @@ export class EffectManager {
 
             if (sprite instanceof PIXI.Sprite && !sprite[FLAGS.IS_PROCESSED]) {
                 sprite[FLAGS.IS_PROCESSED] = true
-                const container = renderIconContainer(sprite, positions.gridScale, positions.iconSize)
+                const container = renderIconContainer(sprite, positions.uiScale, positions.iconSize)
+                container[FLAGS.IMG] = sprite[FLAGS.IMG]
                 token.effects.removeChild(sprite)
                 token.effects.addChild(container)
                 sprite = container
             }
 
             sprite.position.set(pos.x, pos.y)
-            sprite[FLAGS.BG_PARAMS] = { gridScale: positions.gridScale, slotSize: positions.iconSize }
-            sprite[FLAGS.EFFECT] = activeEffects[sprite.zIndex] ?? null
-            drawStatusCounter(sprite, sprite[FLAGS.EFFECT], positions.iconSize)
+            sprite[FLAGS.BASE_SCALE] = positions.iconSize / sprite[FLAGS.ICON_SIZE]
+            sprite.scale.set(sprite[FLAGS.BASE_SCALE])
+            sprite[FLAGS.EFFECT] = EffectManager.findEffect(drawnEffects, sprite.zIndex, sprite[FLAGS.IMG])
+            drawStatusCounter(sprite, sprite[FLAGS.EFFECT], sprite[FLAGS.ICON_SIZE])
         }
         token.effects.sortChildren()
     }
@@ -80,7 +88,7 @@ export class EffectManager {
         Hooks.on('clientSettingChanged', this._onClientSettingChanged.bind(this))
     }
 
-    _onClientSettingChanged(settingKey, ...args) {
+    _onClientSettingChanged(settingKey) {
         if (!settingKey.startsWith(`${MODULE_ID}.`)) return
         const mustRedrawEffects = REDRAW_EFFECTS_SETTINGS.includes(getSettingName(settingKey))
 

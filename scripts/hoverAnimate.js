@@ -6,7 +6,7 @@ const DURATION = 100
 
 export function hoverAnimate(container, animateIn = false) {
     if (!container || container.destroyed || !container.transform || !container.parent) return
-    const baseScale = 1
+    const baseScale = container[FLAGS.BASE_SCALE] ?? 1
     const targetScale = animateIn ? SCALE_FACTOR * baseScale : baseScale
     const baseAlpha = getSetting(SETTING.EFFECT_OPACITY)
     const targetAlpha = animateIn ? 1 : baseAlpha

@@ -25,7 +25,8 @@ interactions, tooltips, and click actions.
 - **Interactive icons**
     - Click actions: disable or delete the effect (GM / owner permissions)
     - Hover scaling animation
-- **Tooltips** (effect name, duration, description, source)
+- **Tooltips** (effect name, duration, description, source, click action)
+    - Keep hovering an icon until the ring in the corner fills up and the tooltip locks, then move the pointer into it to scroll a long description
 - **Fine‑grained visibility** - Who sees tooltips? GM only, owners, etc.
 
 ---

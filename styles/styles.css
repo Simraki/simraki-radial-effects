@@ -1,5 +1,6 @@
 .sre-tooltip {
     --sre-tooltip-bg-color: rgba(20, 20, 20, 0.96);
+    --sre-tooltip-pin-delay: 1000ms;
     --sre-tooltip-border-width: 1px;
     --sre-tooltip-border-color: rgba(215, 193, 138, 1);
 
@@ -8,6 +9,8 @@
     display: none;
     pointer-events: none;
     max-width: 20vw;
+    max-height: 45vh;
+    overflow-y: auto;
     padding: 10px 12px;
     border-radius: 8px;
     font-size: var(--font-size-13, 13px);
@@ -21,7 +24,49 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
 }
 
+.sre-tooltip--pinned {
+    pointer-events: auto;
+    box-shadow:
+        0 0 0 1px var(--sre-tooltip-border-color),
+        0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.sre-tooltip__pin-progress {
+    position: absolute;
+    top: 12px;
+    right: 10px;
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: var(--sre-tooltip-border-color);
+    stroke-width: 1.5;
+    transform: rotate(-90deg);
+}
+
+.sre-tooltip__pin-progress circle:first-child {
+    opacity: 0.25;
+}
+
+.sre-tooltip__pin-progress circle:last-child {
+    stroke-dasharray: 1;
+    animation: sre-tooltip-pin var(--sre-tooltip-pin-delay) linear both;
+}
+
+.sre-tooltip--pinned .sre-tooltip__pin-progress {
+    display: none;
+}
+
+@keyframes sre-tooltip-pin {
+    from {
+        stroke-dashoffset: 1;
+    }
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
 .sre-tooltip__title {
+    padding-right: 20px;
     font-weight: 600;
     margin-bottom: 6px;
     color: var(--sre-tooltip-border-color);
@@ -45,4 +90,10 @@
 .sre-tooltip__description {
     color: #e0e0e0;
     overflow-wrap: anywhere;
+}
+
+.sre-tooltip__click {
+    margin-top: 6px;
+    font-size: var(--font-size-11, 11px);
+    color: #aaa;
 }

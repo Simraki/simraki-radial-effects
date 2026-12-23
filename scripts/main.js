@@ -1,5 +1,5 @@
 import { registerSettings } from './settings.js'
-import { MODULE_ID } from './config.js'
+import { FLAGS, MODULE_ID } from './config.js'
 import { TooltipManager } from './tooltipManager.js'
 import { EffectManager } from './effectManager.js'
 import { InteractionHandler } from './interactionHandler.js'
@@ -17,17 +17,11 @@ Hooks.on('init', () => {
     Hooks.on('canvasTearDown', function () {
         interactionHandler.uninstall()
     })
-    Hooks.on('updateToken', function (tokenDoc, updateData) {
-        if (updateData.width === undefined && updateData.height === undefined) return
-        const token = canvas.tokens?.get(tokenDoc.id)
-        EffectManager.refreshToken(token)
-    })
 
     if (typeof libWrapper === 'undefined') {
         Hooks.once('ready', () => {
             ui.notifications.error(`libWrapper is required for module "${MODULE_ID}" to function correctly`)
         })
-        // eslint-disable-next-line no-console
         console.error(`[${MODULE_ID}]: libWrapper is not installed`)
         return
     }
@@ -40,6 +34,27 @@ Hooks.on('init', () => {
             if (this.border?.zIndex === Infinity) this.border.zIndex = 100
             if (this.effects) this.effects.zIndex = 200
             return result
+        },
+        'WRAPPER',
+    )
+
+    libWrapper.register(
+        MODULE_ID,
+        'foundry.canvas.placeables.Token.prototype._drawEffects',
+        function (wrapped, ...args) {
+            effectManager.rememberDrawnEffects(this)
+            return wrapped(...args)
+        },
+        'WRAPPER',
+    )
+
+    libWrapper.register(
+        MODULE_ID,
+        'foundry.canvas.placeables.Token.prototype._drawEffect',
+        async function (wrapped, img, ...args) {
+            const icon = await wrapped(img, ...args)
+            if (icon) icon[FLAGS.IMG] = img
+            return icon
         },
         'WRAPPER',
     )

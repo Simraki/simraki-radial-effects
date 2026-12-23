@@ -16,6 +16,7 @@ export class BaseSystemAdapter {
         }
     }
 
+    /** Must match the list Token#_drawEffects draws: icons are matched to effects by index and image. */
     getActiveEffects(token) {
         const { ALWAYS, CONDITIONAL } = CONST.ACTIVE_EFFECT_SHOW_ICON
         const applied = token.actor?.appliedEffects ?? []

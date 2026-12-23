@@ -4,12 +4,12 @@ import { hoverAnimate } from './hoverAnimate.js'
 
 export class InteractionHandler {
     static THROTTLE_MS = 16
-    static BOUND_SIZE = 200
 
     constructor(tooltipManager) {
         this.tooltipManager = tooltipManager
         this.hoveredHit = null
         this.installed = false
+        this.cursorChanged = false
 
         this._onPointerDown = this.onPointerDown.bind(this)
         this._onPointerMove = foundry.utils.throttle(this.onPointerMove.bind(this), InteractionHandler.THROTTLE_MS)
@@ -33,6 +33,7 @@ export class InteractionHandler {
         }
         this.installed = false
         this.clearHover()
+        this.tooltipManager.hide()
     }
 
     onPointerDown(event) {
@@ -41,33 +42,35 @@ export class InteractionHandler {
 
         const hit = this._hitTest(event.global)
         if (!hit) return
+        const action = this._getClickAction(hit)
+        if (action === CLICK_ACTIONS.NOTHING) return
 
         event.stopPropagation?.()
         event.stopImmediatePropagation?.()
         event.nativeEvent?.stopPropagation?.()
 
-        this._performClickAction(hit)
+        this._performClickAction(hit, action)
         this.clearHover()
+        this.tooltipManager.hide()
     }
 
-    _performClickAction({ effect, token }) {
-        if (!token.isOwner) return
-        const action = this._getClickAction()
+    _performClickAction({ effect, token }, action) {
         if (action === CLICK_ACTIONS.DELETE) {
-            if (!effect.canUserModify(game.user, 'delete')) return
-            if (effect.parent !== token.actor) {
+            if (this._isItemEffect(effect, token)) {
                 ui.notifications.warn(_loc(`${MODULE_ID}.Notifications.CannotDeleteItemEffect`))
                 return
             }
             void effect.delete()
         } else if (action === CLICK_ACTIONS.DISABLE) {
-            if (!effect.canUserModify(game.user, 'update')) return
             void effect.update({ disabled: !effect.disabled })
         }
     }
 
     onPointerMove(event) {
-        if (canvas.tokens._draggedToken) return
+        if (canvas.tokens._draggedToken) {
+            this.clearHover()
+            return
+        }
         if (!this._isPointerOverCanvas(event)) {
             this.clearHover()
             return
@@ -91,21 +94,31 @@ export class InteractionHandler {
             this.hoveredHit = hit
         }
 
-        if (hit.token.isOwner && this._getClickAction() !== CLICK_ACTIONS.NOTHING) this._setCanvasCursor('pointer')
-        this.tooltipManager.scheduleShow(hit, event)
+        const action = this._getClickAction(hit)
+        this._togglePointerCursor(action !== CLICK_ACTIONS.NOTHING)
+        const isRefused = action === CLICK_ACTIONS.DELETE && this._isItemEffect(hit.effect, hit.token)
+        this.tooltipManager.scheduleShow(hit, event, isRefused ? CLICK_ACTIONS.NOTHING : action)
     }
 
     clearHover() {
-        if (this.hoveredHit?.sprite) hoverAnimate(this.hoveredHit.sprite)
+        if (!this.hoveredHit) return
+        hoverAnimate(this.hoveredHit.sprite)
         this.hoveredHit = null
-        this._setCanvasCursor('')
-        if (this.tooltipManager.isEnabled) this.tooltipManager.hide()
+        this._togglePointerCursor(false)
+        this.tooltipManager.leave()
     }
 
-    _setCanvasCursor(value) {
-        const view = canvas?.app?.view
-        if (!view || view.style.cursor === value) return
-        view.style.cursor = value
+    _togglePointerCursor(isPointer) {
+        const events = canvas?.app?.renderer?.events
+        if (!events) return
+        if (isPointer) {
+            events.domElement.style.cursor = 'pointer'
+        } else if (this.cursorChanged) {
+            const mode = events.currentCursor
+            events.currentCursor = null
+            events.setCursor(mode)
+        }
+        this.cursorChanged = isPointer
     }
 
     _isPointerOverCanvas(event) {
@@ -118,28 +131,32 @@ export class InteractionHandler {
         return getSetting(SETTING.INTERACTION_REQUIRE_ALT) && !event.altKey
     }
 
-    _getClickAction() {
-        return getSetting(game.user.isGM ? SETTING.CLICK_ACTION_GM : SETTING.CLICK_ACTION_OWNER)
+    _getClickAction({ effect, token }) {
+        if (!canvas.tokens.active || !token.isOwner) return CLICK_ACTIONS.NOTHING
+        if (!effect.collection?.has(effect.id)) return CLICK_ACTIONS.NOTHING
+        const action = getSetting(game.user.isGM ? SETTING.CLICK_ACTION_GM : SETTING.CLICK_ACTION_OWNER)
+        const permission = action === CLICK_ACTIONS.DELETE ? 'delete' : 'update'
+        return effect.canUserModify(game.user, permission) ? action : CLICK_ACTIONS.NOTHING
+    }
+
+    _isItemEffect(effect, token) {
+        return effect.parent !== token.actor
     }
 
     _hitTest(globalPoint) {
         if (!globalPoint || !canvas?.tokens) return null
         const canvasPoint = canvas.stage.toLocal(globalPoint)
-        const bounds = new PIXI.Rectangle(
-            canvasPoint.x - InteractionHandler.BOUND_SIZE / 2,
-            canvasPoint.y - InteractionHandler.BOUND_SIZE / 2,
-            InteractionHandler.BOUND_SIZE,
-            InteractionHandler.BOUND_SIZE,
-        )
-        const nearby = canvas.tokens.quadtree.getObjects(bounds)
-        for (const token of nearby) {
-            if (!token.effects?.children?.length) continue
+        for (const token of canvas.tokens.placeables) {
+            if (!token.visible || !token.effects?.visible || !token.effects.children.length) continue
+            const center = token.center
+            const distance = Math.hypot(canvasPoint.x - center.x, canvasPoint.y - center.y)
+            if (!(distance <= token[FLAGS.ORBIT_REACH])) continue
             const localPoint = token.effects.toLocal(globalPoint)
             for (const sprite of token.effects.children) {
                 const effect = sprite[FLAGS.EFFECT]
-                const slotSize = sprite[FLAGS.BG_PARAMS]?.slotSize || sprite.width
-                if (!effect || !slotSize || !sprite.parent) continue
-                const radius = 0.6 * slotSize * sprite.scale.x
+                const iconSize = sprite[FLAGS.ICON_SIZE]
+                if (!effect || !iconSize || !sprite.parent) continue
+                const radius = 0.6 * iconSize * sprite.scale.x
                 const dx = localPoint.x - sprite.position.x
                 const dy = localPoint.y - sprite.position.y
                 if (dx * dx + dy * dy <= radius * radius) {

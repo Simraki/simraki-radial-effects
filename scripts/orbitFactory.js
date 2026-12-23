@@ -55,7 +55,7 @@ class BaseOrbit {
         throw new Error('Method _getPerimeter() must be implemented')
     }
 
-    _getPositionOnPerimeter(progress) {
+    _getPositionOnPerimeter() {
         throw new Error('Method _getPositionOnPerimeter() must be implemented')
     }
 }

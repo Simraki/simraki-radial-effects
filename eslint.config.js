@@ -20,6 +20,7 @@ const foundryKeys = [
 ]
 
 export default defineConfig([
+    { ignores: ['package-lock.json'] },
     {
         files: ['**/*.{js,mjs,cjs}'],
         plugins: { js },

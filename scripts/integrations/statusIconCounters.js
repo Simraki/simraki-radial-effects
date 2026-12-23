@@ -48,8 +48,10 @@ function renderStatusCounter(container, effect, iconSize) {
                 sizeRatio,
             }),
         )
-    } else if (hasDuration) {
-        const renderedDuration = displayDuration === null ? '' : displayDuration <= 0 ? 'X' : `${displayDuration}`
+    }
+
+    if (hasDuration) {
+        const renderedDuration = displayDuration <= 0 ? 'X' : `${displayDuration}`
 
         container.addChild(
             createBadge(renderedDuration, getScaledFont(counter, iconSize, counter.visible, true), {

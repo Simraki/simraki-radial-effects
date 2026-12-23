@@ -1,88 +1,132 @@
-import { getSetting, getSettingName } from './settings.js'
-import { MODULE_ID, SETTING, TOOLTIP_ELEMENTS, TOOLTIP_VISIBILITY_MODES } from './config.js'
+import { getSetting } from './settings.js'
+import { CLICK_ACTIONS, MODULE_ID, SETTING, TOOLTIP_ELEMENTS, TOOLTIP_VISIBILITY_MODES } from './config.js'
 import { getSystemAdapter } from './systems/systemAdapter.js'
 
-const RECREATE_TOOLTIP_SETTINGS = [SETTING.EFFECT_BG_COLOR, SETTING.EFFECT_BORDER_COLOR]
+const PIN_DELAY = 1000
+const PINNED_CLOSE_DELAY = 400
+
+const PIN_PROGRESS_HTML = `<svg class="sre-tooltip__pin-progress" viewBox="0 0 16 16" aria-hidden="true">
+    <circle cx="8" cy="8" r="6" />
+    <circle cx="8" cy="8" r="6" pathLength="1" />
+</svg>`
 
 export class TooltipManager {
     _el = null
     _timeoutId = null
+    _pinTimeoutId = null
+    _closeTimeoutId = null
+    _isPinned = false
+    _pointer = { x: 0, y: 0 }
     _currentEffect = null
     _adapter = null
 
     constructor() {
         this._adapter = getSystemAdapter()
-
-        this._registerHooks()
-        if (this.isEnabled) this.create()
     }
 
     get isShown() {
         return this._el?.style.display === 'block'
     }
 
-    get isEnabled() {
-        return getSetting(SETTING.TOOLTIP_VISIBILITY_MODE) !== TOOLTIP_VISIBILITY_MODES.DISABLE
-    }
-
     get isScheduled() {
         return !!this._timeoutId
     }
 
-    create() {
+    _create() {
         this._el = document.createElement('div')
         this._el.classList.add('sre-tooltip')
-        this._el.style.setProperty('--sre-tooltip-bg-color', getSetting(SETTING.EFFECT_BG_COLOR).css)
-        this._el.style.setProperty('--sre-tooltip-border-color', getSetting(SETTING.EFFECT_BORDER_COLOR).css)
+        this._el.style.setProperty('--sre-tooltip-pin-delay', `${PIN_DELAY}ms`)
+        this._el.addEventListener('mouseleave', () => this.hide())
         const container = document.getElementById('interface') || document.body
         container.appendChild(this._el)
     }
 
-    destroy() {
-        if (this.isScheduled) this._removeTimeout()
-        if (this._el) {
-            this._el.remove()
-            this._el = null
-        }
-        this._currentEffect = null
-    }
-
-    scheduleShow(hit, event) {
-        if (!this._shouldShowFor(hit.token)) return
-
-        if (this._currentEffect !== hit.effect) this._removeTimeout()
-
-        if (this.isShown) {
-            void this._show(hit.effect, event)
+    scheduleShow(hit, event, clickAction) {
+        if (!this._shouldShowFor(hit.token)) {
+            this.leave()
             return
         }
 
-        if (!this._timeoutId) {
-            this._timeoutId = setTimeout(async () => {
-                await this._show(hit.effect, event)
-                this._removeTimeout()
-            }, getSetting(SETTING.TOOLTIP_DELAY))
+        const isSameEffect = this._currentEffect === hit.effect
+        if (this._isPinned) {
+            if (isSameEffect) this._cancelClose()
+            else this._scheduleClose()
+            return
         }
+
+        this._pointer = { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY }
+
+        if (isSameEffect) {
+            if (this.isShown) this._updatePosition()
+            return
+        }
+
+        if (this.isShown) {
+            void this._show(hit.effect, clickAction)
+            return
+        }
+
+        this._currentEffect = null
+        this._removeTimeout()
+        this._timeoutId = setTimeout(() => {
+            this._timeoutId = null
+            void this._show(hit.effect, clickAction)
+        }, getSetting(SETTING.TOOLTIP_DELAY))
+    }
+
+    leave() {
+        if (this._isPinned) this._scheduleClose()
+        else this.hide()
     }
 
     hide() {
         this._removeTimeout()
-        if (this._el) this._el.style.display = 'none'
+        this._cancelClose()
+        clearTimeout(this._pinTimeoutId)
+        this._isPinned = false
         this._currentEffect = null
+        if (!this._el) return
+        this._el.classList.remove('sre-tooltip--pinned')
+        this._el.style.display = 'none'
     }
 
-    async _show(effect, event) {
-        if (!effect || !this._el) return
+    _pin() {
+        this._isPinned = true
+        this._el.classList.add('sre-tooltip--pinned')
+    }
 
-        const ne = event.nativeEvent
-        let left = ne.clientX + 16
-        let top = ne.clientY + 16
-        if (left + this._el.offsetWidth > window.innerWidth) left = ne.clientX - this._el.offsetWidth - 16
-        if (top + this._el.offsetHeight > window.innerHeight) top = ne.clientY - this._el.offsetHeight - 16
+    _scheduleClose() {
+        if (this._closeTimeoutId) return
+        this._closeTimeoutId = setTimeout(() => {
+            this._closeTimeoutId = null
+            // While the pointer is inside, the tooltip closes on mouseleave instead
+            if (!this._el?.matches(':hover')) this.hide()
+        }, PINNED_CLOSE_DELAY)
+    }
+
+    _cancelClose() {
+        clearTimeout(this._closeTimeoutId)
+        this._closeTimeoutId = null
+    }
+
+    _updatePosition() {
+        const { x, y } = this._pointer
+        const { offsetWidth, offsetHeight } = this._el
+        let left = x + 16
+        let top = y + 16
+        if (left + offsetWidth > window.innerWidth) left = x - offsetWidth - 16
+        if (top + offsetHeight > window.innerHeight) top = y - offsetHeight - 16
         this._el.style.left = `${Math.max(0, left)}px`
         this._el.style.top = `${Math.max(0, top)}px`
+    }
 
+    async _show(effect, clickAction) {
+        if (!effect) return
+
+        clearTimeout(this._pinTimeoutId)
+        this._currentEffect = effect
         const data = await this._getEffectData(effect)
+        if (this._currentEffect !== effect) return
 
         const escape = (value) => foundry.utils.escapeHTML(String(value ?? ''))
         const safeName = escape(typeof effect.name === 'string' ? effect.name : '')
@@ -97,10 +141,21 @@ export class TooltipManager {
         }
         if (data.description) {
             html += `<div class="sre-tooltip__description">${data.description}</div>`
+            html += PIN_PROGRESS_HTML
         }
+        if (clickAction !== CLICK_ACTIONS.NOTHING) {
+            html += `<div class="sre-tooltip__click">${_loc(`${MODULE_ID}.ClickHint.${clickAction}`)}</div>`
+        }
+        if (!this._el) this._create()
+        this._el.style.setProperty('--sre-tooltip-bg-color', getSetting(SETTING.EFFECT_BG_COLOR).css)
+        this._el.style.setProperty('--sre-tooltip-border-color', getSetting(SETTING.EFFECT_BORDER_COLOR).css)
         this._el.innerHTML = html
         this._el.style.display = 'block'
-        this._currentEffect = effect
+        this._el.scrollTop = 0
+        this._updatePosition()
+
+        clearTimeout(this._pinTimeoutId)
+        if (data.description) this._pinTimeoutId = setTimeout(() => this._pin(), PIN_DELAY)
     }
 
     async _getEffectData(effect) {
@@ -147,29 +202,6 @@ export class TooltipManager {
         if (this.isScheduled) {
             clearTimeout(this._timeoutId)
             this._timeoutId = null
-        }
-    }
-
-    _registerHooks() {
-        Hooks.on('updateSetting', this._onWorldSettingChanged.bind(this))
-        Hooks.on('clientSettingChanged', this._onClientSettingChanged.bind(this))
-    }
-
-    _onWorldSettingChanged(setting, ...args) {
-        if (!setting.key.startsWith(`${MODULE_ID}.`)) return
-        if (getSettingName(setting.key) !== SETTING.TOOLTIP_VISIBILITY_MODE) return
-
-        this.destroy()
-        if (setting.value !== TOOLTIP_VISIBILITY_MODES.DISABLE) this.create()
-    }
-
-    _onClientSettingChanged(settingKey, ...args) {
-        if (!settingKey.startsWith(`${MODULE_ID}.`)) return
-        const mustRecreateTooltip = RECREATE_TOOLTIP_SETTINGS.includes(getSettingName(settingKey))
-
-        if (mustRecreateTooltip && this.isEnabled) {
-            this.destroy()
-            this.create()
         }
     }
 }

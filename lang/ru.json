@@ -4,8 +4,12 @@
         "Duration": "Длительность",
         "TimeUnlimited": "Бессрочно",
         "TimeExpired": "Истекло",
+        "ClickHint": {
+            "DISABLE": "Нажмите, чтобы отключить",
+            "DELETE": "Нажмите, чтобы удалить"
+        },
         "Notifications": {
-            "CannotDeleteItemEffect": "Этот эффект принадлежит предмету, его нельзя удалить с токена. Удалите его на самом предмете."
+            "CannotDeleteItemEffect": "Этот эффект принадлежит предмету, убрать его с токена нельзя. Удалите его в самом предмете."
         },
         "SettingChoices": {
             "ClickActions": {

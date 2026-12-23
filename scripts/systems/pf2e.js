@@ -12,11 +12,8 @@ export class PF2eAdapter extends BaseSystemAdapter {
     getActiveEffects(token) {
         const actor = token.actor
         if (!actor) return []
-        const isGM = game.user.isGM
-
-        return [...actor.itemTypes.affliction, ...actor.conditions.active, ...actor.itemTypes.effect].filter(
-            (e) => !e.system.unidentified || isGM,
-        )
+        const items = new Map([...actor.conditions, ...actor.itemTypes.effect].map((item) => [item.uuid, item]))
+        return super.getActiveEffects(token).map((e) => items.get(e.origin) ?? null)
     }
 
     formatDuration(effect) {

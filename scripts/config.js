@@ -70,7 +70,11 @@ export const FLAGS = {
     IS_CONTAINER: 'SRE_IsContainer',
     IS_PROCESSED: 'SRE_IsProcessed',
     EFFECT: 'SRE_ActiveEffect',
-    BG_PARAMS: 'SRE_BackgroundParams',
+    DRAWN_EFFECTS: 'SRE_DrawnEffects',
+    IMG: 'SRE_Img',
+    ICON_SIZE: 'SRE_IconSize',
+    BASE_SCALE: 'SRE_BaseScale',
+    ORBIT_REACH: 'SRE_OrbitReach',
     ANIM_NAME: 'SRE_HoverAnimationName',
     STATUS_COUNTER_TEXT: 'SRE_StatusCounterText',
 }
